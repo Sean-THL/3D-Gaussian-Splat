@@ -11,6 +11,7 @@ asset identities, code map and implementation status.
 | Vicon/scene alignment and candidate camera mount | [Calibration/README.md](Calibration/README.md) |
 | Recorded-depth fidelity checks | [Evaluation/README.md](Evaluation/README.md) |
 | Custom/native simulation, expert and datasets | [Simulation/README.md](Simulation/README.md) |
+| Local analytical expert → visual student → closed-loop checks | [Learning/README.md](Learning/README.md) |
 | Remote/local result management | [Simulation/RESULTS.md](Simulation/RESULTS.md) |
 
 The final scene is traced to the October 25 recording and the successful

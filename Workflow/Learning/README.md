@@ -1,0 +1,150 @@
+# Local analytical-dynamics policy prototype
+
+The Isaac pipelines remain in `Workflow/Simulation/isaac_sim/`. This folder adds
+an independent local path; it does not replace Isaac or use the remote laptop.
+
+```text
+COLLECTION: NMPC → thrust/body rates → supplied full motor/RK4 plant (0.87 kg nominal)
+                                      ↓ actual pose
+                                 3DGUT RGB → synchronized expert labels
+TRAINING:   RGB history + Vicon position history + reference horizon → student actions
+EVALUATION: student actions → SAME analytical motor plant → actual pose/RGB → student
+```
+
+## Current result (2026-11-16)
+
+The complete collection → training → student-only rollout pipeline runs locally
+on the RTX 4060. The first learned policies **are not yet reliable controllers**.
+Both retained attempts completed 0/2 test flights, with no expert fallback:
+
+| Attempt | Training | Test seeds | Survived simulated time before 30 cm tracking guard |
+| --- | --- | --- | --- |
+| `analytical_nmpc_v1 / bc_001` | 30 epochs | 310000, 310001 | 12.15 s, 2.05 s |
+| `analytical_nmpc_v2_balanced / bc_balanced_001` | 52 epochs; best validation at 44 | 310002, 310003 | 4.20 s, 1.90 s |
+
+The second run uses balanced per-output target standardization. The first test
+seeds were retired as development diagnostics after observing failure; fresh
+seeds were collected for the second run. The table is not a paired policy
+performance comparison because the test seeds differ. No final held-out
+benchmark or sim-to-real claim is made.
+
+The latest version has 8 train / 2 validation / 2 test episodes, containing
+5,399 / 1,303 / 1,345 RGB/action pairs. It reuses the first version's 8 training
+and 2 validation episodes via relative links. Across both versions there are
+14 unique expert episodes and 9,363 pairs. Do not count reused episodes twice.
+Both versions retain their source configs, seed split records and original data.
+
+The expert is stable in this small set; the learned student drifts away from the
+reference. Distribution shift, limited observation history and model errors are
+possible causes; the root cause has not yet been isolated. Offline validation loss decreased but did
+not predict closed-loop success. Wider independent episode coverage and explicit
+recovery-state labels (e.g. DAgger) are the next priority. This first prototype
+is not justification for bulk training or hardware deployment.
+
+## Observation and action contract
+
+- Three RGB frames at 20 Hz, resized to 160 × 90 and stacked chronologically.
+- Three Vicon/world XYZ position samples, with the earliest sample repeated at
+  episode start. No history crosses an episode boundary.
+- Reference at 0, 0.25, 0.5 and 1.0 s: relative position, reference velocity and
+  acceleration, sine/cosine of reference yaw, and reference yaw rate.
+- Total vector features: 57. Position-history velocity is available implicitly;
+  true simulated velocity, orientation, body rates, motor states and randomized
+  parameters are NEVER provided to the student network.
+- Output: collective thrust along body +Z in N and body XYZ rates in rad/s.
+  The ordinary low-level rate loop still uses body rates, as a flight controller
+  would; those states are not student-network inputs.
+
+The CNN/MLP has 303,796 parameters and uses no pretrained downloads. Training
+normalizes features/actions using training episodes only. Balanced targets use
+empirical action standard deviations with a small numerical floor. Validation
+selects the checkpoint; test episodes are evaluated after selection. Test image
+ablation is diagnostic, not evidence of robust visual understanding.
+
+The shared `observations.py` contract and `StudentActor.command(rgb, position,
+reference_horizon)` allow a later Isaac adapter to use exactly the same policy
+interface. No native Isaac student controller has been deployed by this work.
+
+## Entry points
+
+Run from the repository root. `run.sh` activates the existing 3DGUT environment,
+sets CPU math threads to one, and uses local CUDA for rendering/training.
+
+For a NEW prepared version and uncollected seeds assigned to its manifest:
+
+```bash
+bash Workflow/Learning/run.sh prepare --version NEW_VERSION \
+  --train-seeds 410000 410001 410002 410003 \
+  --validation-seeds 510000 510001 --test-seeds 610000 610001
+bash Workflow/Learning/run.sh collect --version NEW_VERSION --split train --seeds SEED_1 SEED_2
+bash Workflow/Learning/run.sh train --version NEW_VERSION --output NEW_TRAINING_FOLDER --epochs 60
+bash Workflow/Learning/run.sh evaluate --version NEW_VERSION --checkpoint BEST_PT --output NEW_EVALUATION_FOLDER
+bash Workflow/Learning/run.sh report --version NEW_VERSION --training TRAINING_FOLDER --evaluation EVALUATION_FOLDER
+```
+
+`prepare` freezes the default local configuration and rejects an existing version.
+Use `--config PATH` to freeze a reviewed alternative. Collect **every assigned seed
+in all three splits** before training; the example seed list illustrates the
+commands, not a sufficient training-set size. The loader verifies the frozen
+file's hash, exact per-episode configuration, RGB checksums and disjoint seeds.
+The current policy schema requires 20 Hz observations and 21 reference states;
+changing those requires a new observation schema and matching model, rather than
+silently using the old checkpoints.
+
+Existing episode/output directories are rejected rather than overwritten.
+Do not rerun collect against existing seed folders. Frozen `config.json` is
+read-only and hash-checked; use a new version for new conditions or data splits.
+
+To inspect the latest run without rerunning anything:
+
+```text
+data/scene_20261025_200034/learning/analytical_nmpc_v2_balanced/
+  config.json, version.json, dataset_index.json
+  episodes/{train,validation,test}/seed_*/
+  training/bc_balanced_001/{best.pt,last.pt,history.json,training_summary.json}
+  evaluation/bc_balanced_001_test/{evaluation_summary.json,pipeline_results.png}
+  evaluation/bc_balanced_001_test/seed_*/{student_rollout.mp4,trajectory.jsonl,summary.json}
+```
+
+`check_checkpoint.py` verifies disjoint seeds, causal episode histories and
+identical training/runtime predictions for the same stored RGB observations.
+`test_pipeline.py` checks feature boundaries and action units.
+
+## Scope and preserved work
+
+Collection uses the existing 3DGUT checkpoint and candidate camera alignment.
+Images are stored at 320 × 180 as JPEG quality 95; evaluation renders raw RGB
+then applies the same resize/history contract. Interface tests verify the same
+stored-frame preprocessing, not exact equality between JPEG and uncompressed RGB.
+
+The figure eight is 0.6 × 0.6 m, 30–33 s plus settling. Mild initial-state,
+route/heading/altitude, mass/inertia, motor and disturbance randomization is
+enabled. Nominal mass is always 0.87 kg; sampled actual mass varies ±2% during
+these tests. Appearance augmentation is disabled in this initial development set.
+Other hardware coefficients remain inherited source parameters. Scene fidelity,
+physical camera mounting and real-airframe identification remain provisional.
+
+Failed rollouts stop at a 30 cm tracking-error or 1.5 m/s speed guard. Their RMS
+covers only the survived prefix and must not be compared as completed-flight RMS.
+No MPC fallback, pose reset or hidden expert correction rescues the student.
+Original Campaign 1/2 data and the new native motor/PhysX backend are intact.
+
+## Next training experiment
+
+The professor's setup is preserved: the analytical prediction model designs the
+NMPC expert, while the actual plant produces the state and camera pose. Locally,
+that plant is the supplied motor/RK4 model. When Isaac is available, PhysX will
+integrate the body with the supplied rotor forces; the expert and action units
+remain the same. The new native adapter still requires its documented runtime
+checks before collecting training data.
+
+Do not simply repeat the two failed behavior-cloning runs on the same narrow
+expert distribution. First collect a new development version with deliberate,
+bounded recovery states and verify that the expert can recover. Then expand
+independent routes, durations, headings/altitudes and appearance conditions within
+reliable scene coverage. Use validation-seed **student-only closed-loop success**
+to assess changes. Keep a fresh test set untouched until model selection ends.
+If behavior cloning still drifts, add expert labels at student-visited states
+through dataset aggregation (DAgger); that collector is not implemented here.
+Only scale collection after recovery and closed-loop checks pass. A falling
+offline action loss alone is insufficient.

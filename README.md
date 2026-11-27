@@ -10,6 +10,8 @@ quadrotor simulation → synchronized RGB/thrust-body-rate demonstrations.
 | [Project map](Workflow/PROJECT_MAP.md) | Exact recording, COLMAP inputs/outputs, final Gaussian model, Vicon alignment, code ownership and current status |
 | [Named scene assets](data/scene_20261025_200034/organized/README.md) | Stage-based shortcuts to the original data, final PLY/checkpoint and result folders |
 | [Run the simulators](Workflow/Simulation/START_HERE.md) | Local/custom browser and native Isaac launches |
+| [Local policy training](Workflow/Learning/README.md) | Analytical NMPC expert, RGB/action collection, behavior cloning and student-only evaluation; current students fail closed-loop tests |
+| [Repository motors with PhysX](Workflow/Simulation/isaac_sim/REPO_MOTOR_PHYSX.md) | New native motor adapter; native runtime validation is pending |
 | [Dataset versions and pilot review](Workflow/Simulation/DATASET_VERSIONS.md) | Frozen campaign settings and a separate folder for the first three episodes |
 | [Collect with native Isaac](Workflow/Simulation/isaac_sim/NATIVE_BACKEND.md#run-native-isaac-collection) | Full rigid-body demonstrations and physics checks |
 | [Browse/download results](Workflow/Simulation/RESULTS.md) | Remote SFTP, transfer and offline videos/plots |
@@ -38,6 +40,7 @@ Workflow/
   Calibration/      Vicon/3DGS, camera mount and timestamp alignment
   Evaluation/       Gaussian depth and recorded-image fidelity
   Simulation/       plants, controllers, routes, randomization, rendering, data
+  Learning/         local expert collection, student training and closed-loop tests
   Archive/          previous overview documents; historical statements only
   PROJECT_MAP.md    current end-to-end index
   scene_oct25_assets.json

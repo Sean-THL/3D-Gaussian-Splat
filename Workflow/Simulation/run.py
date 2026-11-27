@@ -356,6 +356,8 @@ def main():
     if args.seed is not None:
         config['seed'] = args.seed
     config['record_rgb_actions'] = args.dataset
+    if config['vehicle'].get('rotation_model')=='physx_motor':
+        parser.error('physx_motor requires Workflow/Simulation/isaac_sim/run_native.sh with native PhysX.')
     if args.dataset and config['controller'].get('type') not in ('nmpc','mpc_geometric'):
         parser.error('--dataset requires nmpc or mpc_geometric with quadrotor dynamics')
     if config.get('controller', {}).get('type', 'baseline') == 'mpc' and config.get('dynamics_model') != 'double_integrator':

@@ -11,6 +11,7 @@ from Workflow.Simulation.figs.simulator import Simulator
 
 
 class NativeQuadrotor(Quadrotor):
+    physics_backend = 'isaac_physx_forces_and_torques'
     def __init__(self, config, world):
         super().__init__(config)
         from isaacsim.core.api.objects import DynamicCuboid, FixedCuboid
@@ -103,6 +104,9 @@ class NativeSimulator(Simulator):
         super().__init__(config)
 
     def make_vehicle(self, plant):
+        if plant.get('rotation_model')=='physx_motor':
+            from Workflow.Simulation.isaac_sim.native_motor_backend import NativeMotorQuadrotor
+            return NativeMotorQuadrotor(plant,self.config['vehicle'],self.config.get('geometric_controller',{}),self.world)
         return NativeQuadrotor(plant, self.world)
 
     def reset(self):
@@ -111,9 +115,11 @@ class NativeSimulator(Simulator):
         self.state = self.vehicle.read_state()
         # Isaac performs warm-up steps before the authored episode initial state.
         self.physics_epoch_time_s = float(self.world.current_time)
-        self.episode_parameters['physics_backend'] = 'isaac_physx_forces_and_torques'
+        self.episode_parameters['physics_backend'] = self.vehicle.physics_backend
         self.episode_parameters['actual_inertia_kg_m2'] = self.vehicle.inertia.tolist()
-        self.episode_parameters['actual_torque_limits_nm'] = self.vehicle.torque_limit.tolist()
+        self.episode_parameters['actual_torque_limits_nm'] = (None if hasattr(self.vehicle,'motor_model') else self.vehicle.torque_limit.tolist())
+        if hasattr(self.vehicle,'motor_model'):
+            self.episode_parameters['motor_model'] = 'dev_quad_control forces/rotor response; PhysX body integration'
 
     def command(self, command):
         super().command(command)
@@ -122,6 +128,6 @@ class NativeSimulator(Simulator):
 
     def snapshot(self):
         snapshot = super().snapshot()
-        snapshot['physics_backend'] = 'isaac_physx_forces_and_torques'
+        snapshot['physics_backend'] = self.vehicle.physics_backend
         snapshot['native_physics_time_s'] = float(self.world.current_time)-self.physics_epoch_time_s
         return snapshot

@@ -1,0 +1,75 @@
+"""Student information boundary, causal histories and action-unit contracts."""
+import unittest
+import json
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+import numpy as np
+from Workflow.Learning.observations import HISTORY,FEATURE_SIZE,vector_features,encode_action,decode_action
+from Workflow.Learning.integrity import load_version,validate_config
+from Workflow.Learning.prepare import prepare
+
+
+class ObservationTests(unittest.TestCase):
+    def test_interrupted_checkpoint_preserves_previous_model(self):
+        from Workflow.Learning.train import save_checkpoint
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/'best.pt'
+            path.write_bytes(b'previous checkpoint')
+            def interrupted_save(value,temporary):
+                temporary.write_bytes(b'incomplete new checkpoint')
+                raise OSError('simulated interrupted write')
+            with patch('Workflow.Learning.train.torch.save',side_effect=interrupted_save):
+                with self.assertRaises(OSError):save_checkpoint({},path)
+            self.assertEqual(path.read_bytes(),b'previous checkpoint')
+            self.assertFalse(path.with_suffix('.pt.tmp').exists())
+
+    def test_frozen_config_and_disjoint_seeds(self):
+        config=Path(__file__).with_name('analytical_nmpc_local.json')
+        with tempfile.TemporaryDirectory() as folder:
+            version=Path(folder)/'pilot'
+            prepare(version,config,dict(train=[1],validation=[2],test=[3]))
+            record,_=load_version(version)
+            with self.assertRaises(FileExistsError):
+                prepare(version,config,record['splits'])
+            record['splits']['test']=[1]
+            (version/'version.json').write_text(json.dumps(record))
+            with self.assertRaisesRegex(ValueError,'unique'):
+                load_version(version)
+            record['splits']['test']=[3]
+            (version/'version.json').write_text(json.dumps(record))
+            path=version/'config.json';path.chmod(0o644);path.write_text('{}')
+            with self.assertRaisesRegex(ValueError,'configuration changed'):
+                load_version(version)
+
+    def test_reject_incompatible_student_timing(self):
+        config=json.loads(Path(__file__).with_name('analytical_nmpc_local.json').read_text())
+        config['control_hz']=50
+        with self.assertRaisesRegex(ValueError,'20 Hz'):
+            validate_config(config)
+        config['control_hz']=20;config['nmpc']['horizon_steps']=10
+        with self.assertRaisesRegex(ValueError,'21-state'):
+            validate_config(config)
+
+    def test_features_use_only_position_history_and_reference(self):
+        positions=np.array([[0,0,1],[.01,0,1],[.02,0,1]],dtype=np.float32)
+        refs=np.zeros((21,11),dtype=np.float32);refs[:,:3]=[.3,.2,1.2]
+        features=vector_features(positions,refs)
+        self.assertEqual(features.shape,(FEATURE_SIZE,));self.assertEqual(FEATURE_SIZE,57)
+        # Global translation changes absolute Vicon history but leaves relative reference features invariant.
+        offset=np.array([1.,2.,3.]);shifted=refs.copy();shifted[:,:3]+=offset
+        changed=vector_features(positions+offset,shifted)
+        np.testing.assert_allclose(features[HISTORY*3:],changed[HISTORY*3:],atol=1e-6)
+        for bad in [np.zeros((2,3)),np.full((3,3),np.nan)]:
+            with self.assertRaises(ValueError):vector_features(bad,refs)
+
+    def test_action_units_round_trip_and_physical_clipping(self):
+        encoded=encode_action(8.8,[.1,-.2,.3],.87,9.81,4.)
+        thrust,rates=decode_action(encoded,.87,9.81,4.,.87*9.81*2.5)
+        self.assertAlmostEqual(thrust,8.8,places=6);np.testing.assert_allclose(rates,[.1,-.2,.3],atol=1e-7)
+        thrust,rates=decode_action([-100,100,-100,0],.87,9.81,4.,.87*9.81*2.5)
+        self.assertEqual(thrust,0);np.testing.assert_array_equal(rates,[4,-4,0])
+        with self.assertRaises(ValueError):decode_action([np.nan,0,0,0],.87,9.81,4.,22.)
+
+
+if __name__=='__main__':unittest.main()

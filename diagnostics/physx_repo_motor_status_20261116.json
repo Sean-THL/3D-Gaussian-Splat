@@ -1,0 +1,15 @@
+{
+  "status": "implemented_local_checks_passed_native_runtime_pending",
+  "nominal_mass_kg": 0.87,
+  "mass_source": "user confirmed",
+  "native_backend": "isaac_physx_repo_motor",
+  "local_tests": 48,
+  "native_runtime_tested": false,
+  "native_runtime_dependency": "authenticated remote Isaac host connection",
+  "source_sha256": {
+    "Workflow/Simulation/configs/isaac_motor_nmpc.json": "2e69a1e9638bbc5613d16b6370f41c9ab96a3682a3867fd9a7c0f409e61e2c93",
+    "Workflow/Simulation/isaac_sim/repo_motor_forces.py": "a28c56d0f9efcaec1cca097e67b43c8a901ec9445138b7264f334920237ff301",
+    "Workflow/Simulation/isaac_sim/native_motor_backend.py": "de86dd47e3aaa026c168e26a27cd2d2bcd20dbd39b25a9c880d351bf9417b255",
+    "Workflow/Simulation/isaac_sim/validate_repo_motor.py": "e8e49241aa2287ef83a7c7d18705ccd1453a29f7b62c44080759c8831a1a3797"
+  }
+}

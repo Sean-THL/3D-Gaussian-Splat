@@ -63,7 +63,7 @@ def main():
     if args.yaw_mode:
         config['task']['yaw_mode'] = args.yaw_mode
     (output/'config.json').write_text(json.dumps(config, indent=2)+'\n')
-    report = dict(status='starting', physics_backend='isaac_physx_forces_and_torques',
+    report = dict(status='starting', physics_backend=('isaac_physx_repo_motor' if config['vehicle'].get('rotation_model')=='physx_motor' else 'isaac_physx_forces_and_torques'),
                   config_sha256=hashlib.sha256(args.config.read_bytes()).hexdigest(), tests={}, episodes=[])
     report['max_position_error_gate_m'] = config.get('validation', {}).get('max_position_error_m', .2)
     report['effective_config_sha256'] = hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()
@@ -139,6 +139,11 @@ def main():
             report['tests']['floor_min_center_z_m'] = float(minimum_z)
             passed = (report['tests']['hover_drift_m'] < .02 and max(axis_errors) < .03 and report['tests']['yaw_rate_error_rad_s'] < .03
                       and report['tests']['yaw_change_rad'] > .3 and .005 < state.position[2] < .05 and minimum_z > -.01)
+            if hasattr(vehicle,'motor_model'):
+                from Workflow.Simulation.isaac_sim.validate_repo_motor import validate_repo_motor
+                coupling=validate_repo_motor(vehicle,check_config)
+                report['tests']['source_motor_coupling']=coupling
+                passed=passed and coupling['passed']
             report['tests']['passed'] = bool(passed)
             print('NATIVE_CHECKS='+json.dumps(report['tests']), flush=True)
             if not passed:
@@ -189,6 +194,7 @@ def main():
                 position_max_m=float(errors.max()), solve_mean_ms=float(solves.mean()), solve_p95_ms=float(np.percentile(solves, 95)),
                 solve_max_ms=float(solves.max()), failed_solves=0, wall_seconds=time.perf_counter()-before,
                 torque_limit_steps=sim.vehicle.torque_clips,
+                motor_saturation_steps=getattr(sim.vehicle,'motor_saturation_steps',None),
                 passed=bool(np.isfinite(errors).all() and errors.max() < report['max_position_error_gate_m']))
             report['episodes'].append(result)
             print('NATIVE_EPISODE='+json.dumps(result), flush=True)

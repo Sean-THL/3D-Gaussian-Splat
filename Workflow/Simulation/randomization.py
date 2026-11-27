@@ -169,7 +169,7 @@ def sample_episode(config, rng):
 
     # Sample in this order to preserve the results associated with existing seeds.
     route_offset, duration_scale = randomize_task(task, settings, rng)
-    if model == 'quadrotor' and vehicle.get('rotation_model')=='upstream_motor':
+    if model == 'quadrotor' and vehicle.get('rotation_model') in ('upstream_motor','physx_motor'):
         randomize_motor_dynamics(vehicle,settings,rng)
     elif model == 'quadrotor':
         randomize_quadrotor_dynamics(vehicle, settings, rng)
