@@ -148,3 +148,50 @@ If behavior cloning still drifts, add expert labels at student-visited states
 through dataset aggregation (DAgger); that collector is not implemented here.
 Only scale collection after recovery and closed-loop checks pass. A falling
 offline action loss alone is insufficient.
+
+## Recovery collection profile
+
+`configs/analytical_nmpc_recovery.json` expands initial position errors to
+±0.10 m per axis, velocity errors to ±0.12 m/s, roll/pitch to ±5°, and initial
+yaw error to ±10°. Route width/height scale together from 0.85 to 1.15 around
+0.6 m; duration varies from 30 to 37.5 s, followed by 2 s settling. Route center
+varies ±5 cm in XY, altitude ±10 cm around 1.2 m and heading ±10°. Mild RGB
+brightness/contrast/saturation/gamma, blur, noise and channel gains are enabled.
+The existing mild mass/inertia/motor/wind variations remain enabled.
+
+These are **initial-state recovery examples**. There are no mid-flight state
+teleports, student-visited DAgger labels or randomized obstacle geometries.
+Position acceptance is 25 cm throughout, tightening to 5 cm after 5 s. Images
+and expert actions are paired before each physics interval; the labels remain
+thrust in N and body XYZ rates in rad/s. Actual full motor/RK4 dynamics generate
+camera pose. This collection does not use Isaac.
+
+Run the CPU recovery gate before rendering a changed profile:
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python Workflow/Learning/recovery_check.py \
+  --config Workflow/Learning/configs/analytical_nmpc_recovery.json \
+  --seeds 710000 710001 710002 710003 --output NEW_RECOVERY_CHECK_FOLDER
+```
+
+Use `prepare --config Workflow/Learning/configs/analytical_nmpc_recovery.json`
+for a new version, then the ordinary split collection commands. After every
+assigned episode is collected, generate the full audit and training-only review:
+
+```bash
+python Workflow/Learning/review_dataset.py --version NEW_VERSION
+```
+
+The review checks every split but plots and previews training episodes only.
+Passing these gates establishes expert/data consistency, not student success or
+real-airframe validity. Keep final test seeds out of policy/model selection.
+
+
+Completed development collection: `data/scene_20261025_200034/learning/analytical_nmpc_v3_recovery_20261128`.
+All 32 episodes and 23,024 image/action pairs passed full audit: 24/4/4 episodes
+and 17,360/2,875/2,789 pairs in train/validation/test. Expert pooled pre-action
+position RMS is 1.033 cm, including initial errors; the worst post-action error
+after 5 s is 0.829 cm. These are expert metrics, not student performance.
+The version occupies approximately 740 MiB including filesystem allocation,
+source snapshot and reviews. Its `README.md` lists images, plots and pilot video.
+No student has been trained on this version yet.

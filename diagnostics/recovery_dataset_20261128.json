@@ -1,0 +1,47 @@
+{
+  "dataset": "data/scene_20261025_200034/learning/analytical_nmpc_v3_recovery_20261128",
+  "status": "collected_and_audited",
+  "splits": {
+    "train": {
+      "episodes": 24,
+      "pairs": 17360
+    },
+    "validation": {
+      "episodes": 4,
+      "pairs": 2875
+    },
+    "test": {
+      "episodes": 4,
+      "pairs": 2789
+    }
+  },
+  "total_episodes": 32,
+  "total_pairs": 23024,
+  "pooled_pre_action_position_rms_m": 0.010333376648716306,
+  "max_pre_action_position_error_m": 0.1438313756524659,
+  "max_post_action_error_after_5s_m": 0.008285942283691932,
+  "actual_mass_range_kg": [
+    0.8528523479372294,
+    0.8868140031636605
+  ],
+  "reference_altitude_range_m": [
+    1.1007649540989315,
+    1.2914218709384997
+  ],
+  "reference_width_range_m": [
+    0.5130295478848047,
+    0.6837384017396441
+  ],
+  "reference_duration_range_s": [
+    30.594201802108152,
+    37.1498026807446
+  ],
+  "total_image_bytes": 593737048,
+  "source_snapshot_consistent": true,
+  "nominal_mass_kg": 0.87,
+  "physics_backend": "dev_quad_motor_rk4",
+  "controller": "nmpc",
+  "limits": "25 cm throughout; 5 cm after 5 s. Post-action gates; RMS is over pre-action labels.",
+  "scope": "Initial-state recovery, task/dynamics and mild RGB appearance variation. No DAgger, obstacle geometry changes, Isaac or policy-success claim.",
+  "dataset_audit": "review/dataset_review.json"
+}

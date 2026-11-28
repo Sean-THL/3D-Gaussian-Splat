@@ -11,6 +11,15 @@ from Workflow.Learning.prepare import prepare
 
 
 class ObservationTests(unittest.TestCase):
+    def test_recovery_gate_keeps_initial_transient_but_rejects_persistent_error(self):
+        from Workflow.Learning.recovery_check import acceptance_error
+        config={'validation':dict(max_position_error_m=.25,recovery_after_s=5.,max_recovered_position_error_m=.05)}
+        self.assertIsNone(acceptance_error(config,0.,.15))
+        self.assertIsNone(acceptance_error(config,6.,.03))
+        self.assertIsNotNone(acceptance_error(config,6.,.06))
+        self.assertIsNotNone(acceptance_error(config,0.,.26))
+        self.assertIsNotNone(acceptance_error(config,0.,float('nan')))
+
     def test_interrupted_checkpoint_preserves_previous_model(self):
         from Workflow.Learning.train import save_checkpoint
         with tempfile.TemporaryDirectory() as folder:
