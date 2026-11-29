@@ -11,7 +11,35 @@ TRAINING:   RGB history + Vicon position history + reference horizon → student
 EVALUATION: student actions → SAME analytical motor plant → actual pose/RGB → student
 ```
 
-## Current result (2026-11-16)
+## Latest result (2026-11-28)
+
+The recovery dataset was trained locally on CUDA with 17,360 training and 2,875
+validation pairs. The four final test episodes were excluded from predictions
+and model selection; only structural integrity checks examined their files.
+
+| Run | Epochs / best epoch | Student-only validation completion |
+| --- | --- | --- |
+| `bc_recovery_001` | 20 / 12 | 0/4; stopped at 1.25–2.15 s |
+| `bc_recovery_balanced_001` | 14 / 6 | 0/4; stopped at 1.10–1.70 s |
+
+The first run reduced standardized offline validation MSE from 1.218 to 0.681.
+Only 309 of 17,360 training pairs (1.78%) meet the diagnostic recovery criterion:
+body-rate command norm above 0.15 rad/s OR position error above 2.5 cm. The
+second run used equal-probability recovery/nominal sampling and equal-group
+validation MSE for checkpoint selection. Its offline recovery error improved,
+but neither student maintained stable closed-loop tracking. No checkpoint is
+recommended for deployment. The failure cause remains unisolated; more ordinary
+expert frames alone have not resolved it.
+
+Results are under `analytical_nmpc_v3_recovery_20261128/training/` and
+`evaluation/*_validation/`. Each run retains source hashes/snapshot, weights,
+training history, preprocessing checks, videos and `pipeline_results.png`.
+Next diagnosis should check the information available in short RGB/position
+histories and add labels at student-visited states (DAgger), rather than assume
+that offline action loss establishes control performance. DAgger is not yet
+implemented. Native Isaac validation is still pending and its pipeline is intact.
+
+## Historical baseline results (2026-11-16)
 
 The complete collection → training → student-only rollout pipeline runs locally
 on the RTX 4060. The first learned policies **are not yet reliable controllers**.
@@ -77,8 +105,8 @@ bash Workflow/Learning/run.sh prepare --version NEW_VERSION \
   --train-seeds 410000 410001 410002 410003 \
   --validation-seeds 510000 510001 --test-seeds 610000 610001
 bash Workflow/Learning/run.sh collect --version NEW_VERSION --split train --seeds SEED_1 SEED_2
-bash Workflow/Learning/run.sh train --version NEW_VERSION --output NEW_TRAINING_FOLDER --epochs 60
-bash Workflow/Learning/run.sh evaluate --version NEW_VERSION --checkpoint BEST_PT --output NEW_EVALUATION_FOLDER
+bash Workflow/Learning/run.sh train --version NEW_VERSION --output NEW_TRAINING_FOLDER --epochs 60 --skip-test
+bash Workflow/Learning/run.sh evaluate --version NEW_VERSION --checkpoint BEST_PT --split validation --output NEW_EVALUATION_FOLDER
 bash Workflow/Learning/run.sh report --version NEW_VERSION --training TRAINING_FOLDER --evaluation EVALUATION_FOLDER
 ```
 
@@ -194,4 +222,15 @@ position RMS is 1.033 cm, including initial errors; the worst post-action error
 after 5 s is 0.829 cm. These are expert metrics, not student performance.
 The version occupies approximately 740 MiB including filesystem allocation,
 source snapshot and reviews. Its `README.md` lists images, plots and pilot video.
-No student has been trained on this version yet.
+Two students have now been trained on this version; both failed all four validation
+flights. See the latest-result section above. Final test rollouts remain unused.
+
+
+During development, `train --skip-test` avoids loading test examples into the
+network; `evaluate --split validation` and `check_checkpoint.py --split validation`
+keep runtime checks on the validation split. Omitting `--skip-test` retains the
+original offline test evaluation behavior. `--balance-recovery` changes sampling
+and checkpoint selection; it does not change the student observation schema or
+add privileged state inputs. It is separate from per-output action standardization,
+which is used in both current runs. Sampling labels/states define training weights
+only; they do not become policy inputs. Keep each experiment in a new output folder.

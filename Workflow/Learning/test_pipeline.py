@@ -11,6 +11,27 @@ from Workflow.Learning.prepare import prepare
 
 
 class ObservationTests(unittest.TestCase):
+    def test_recovery_sampling_assigns_equal_probability_to_groups(self):
+        from Workflow.Learning.train import recovery_weights,recovery_mask
+        from types import SimpleNamespace
+        mask=np.array([True,False,False,False])
+        weights=recovery_weights(mask)
+        self.assertAlmostEqual(weights[mask].sum(),.5)
+        self.assertAlmostEqual(weights[~mask].sum(),.5)
+        with self.assertRaises(ValueError):recovery_weights(np.zeros(4,dtype=bool))
+        actions=np.zeros((3,4));features=np.zeros((3,FEATURE_SIZE))
+        actions[0,1]=.04;features[1,HISTORY*3]=.03
+        actual=recovery_mask(SimpleNamespace(actions=actions,features=features),4.)
+        np.testing.assert_array_equal(actual,[True,True,False])
+
+    def test_development_training_does_not_load_or_evaluate_test_examples(self):
+        from Workflow.Learning.train import evaluate_test_split
+        with patch('Workflow.Learning.train.EpisodeDataset') as dataset:
+            with patch('Workflow.Learning.train.DataLoader') as loader:
+                validate=unittest.mock.Mock()
+                self.assertEqual(evaluate_test_split(None,None,96,validate,True),(None,None,None))
+                dataset.assert_not_called();loader.assert_not_called();validate.assert_not_called()
+
     def test_recovery_gate_keeps_initial_transient_but_rejects_persistent_error(self):
         from Workflow.Learning.recovery_check import acceptance_error
         config={'validation':dict(max_position_error_m=.25,recovery_after_s=5.,max_recovered_position_error_m=.05)}

@@ -16,10 +16,13 @@ def main():
     rows=max(2,len(evaluation['episodes']))
     fig=plt.figure(figsize=(15,4.5*rows),constrained_layout=True);grid=fig.add_gridspec(rows,3)
     loss=fig.add_subplot(grid[0,0]);epochs=[r['epoch'] for r in history]
-    loss.plot(epochs,[r['train_mse'] for r in history],label='Training');loss.plot(epochs,[r['validation_mse'] for r in history],label='Validation')
-    loss.axhline(training['constant_action_baseline_validation_mse'],color='gray',ls=':',label='Constant-action validation baseline')
+    balanced=training.get('balance_recovery',False)
+    validation_key='validation_balanced_mse' if balanced else 'validation_mse'
+    loss.plot(epochs,[r['train_mse'] for r in history],label='Training');loss.plot(epochs,[r[validation_key] for r in history],label='Validation')
+    baseline=training['initial_validation']['balanced_mse'] if balanced else training['constant_action_baseline_validation_mse']
+    loss.axhline(baseline,color='gray',ls=':',label='Constant-action validation baseline')
     loss.axvline(training['best_epoch'],color='#119c87',ls='--',alpha=.6)
-    loss.set(title='Behavior-cloning loss',xlabel='Epoch',ylabel='Standardized action MSE');loss.legend(fontsize=8);loss.grid(alpha=.2)
+    loss.set(title='Behavior-cloning loss',xlabel='Epoch',ylabel='Equal-group standardized MSE' if balanced else 'Standardized action MSE');loss.legend(fontsize=8);loss.grid(alpha=.2)
     note=fig.add_subplot(grid[1,0]);note.axis('off')
     counts={k:sum(r['samples'] for r in rows) for k,rows in index['splits'].items()}
     text=f"Closed-loop completed: {evaluation['completed']}/{evaluation['total']}\n\nTrain / validation / test samples:\n{counts['train']} / {counts['validation']} / {counts['test']}\n\nStudent inputs:\n3 RGB frames + position history\n+ future reference horizon\n\nFull analytical motor plant\nNominal mass: 0.87 kg\nNMPC used for expert labels only\n\nNo teacher fallback during student tests\nNo Isaac or remote machine used"

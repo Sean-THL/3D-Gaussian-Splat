@@ -1,0 +1,53 @@
+{
+  "dataset": "data/scene_20261025_200034/learning/analytical_nmpc_v3_recovery_20261128",
+  "status": "trained_but_both_students_failed_validation",
+  "physics_backend": "dev_quad_motor_rk4",
+  "isaac_physx_used": false,
+  "teacher": "analytical nonlinear MPC -> thrust/body rates",
+  "observations": "3 RGB frames + 3 positions + future reference; no true velocity/attitude/body rates/motors as student inputs",
+  "train_samples": 17360,
+  "validation_samples": 2875,
+  "recovery_train_samples": 309,
+  "recovery_fraction": 0.017799539170506914,
+  "runs": [
+    {
+      "run": "bc_recovery_001",
+      "epochs": 20,
+      "best_epoch": 12,
+      "balance_recovery": false,
+      "checkpoint_sha256": "9aafd36e8d4256e3fe5c7a5859f16da38fb1a12f01a69f10a0598d75c14efcb9",
+      "validation_completion": "0/4",
+      "validation_mse": 0.6806706786155701,
+      "survived_seconds": [
+        1.25,
+        1.75,
+        1.5,
+        2.15
+      ],
+      "test_evaluated": false
+    },
+    {
+      "run": "bc_recovery_balanced_001",
+      "epochs": 14,
+      "best_epoch": 6,
+      "balance_recovery": true,
+      "checkpoint_sha256": "edc7313818b4f7f775f2b8772dba2cbd10c41a98ed817c37808e60496e74f779",
+      "validation_completion": "0/4",
+      "validation_mse": 1.2845323085784912,
+      "survived_seconds": [
+        1.6,
+        1.1,
+        1.7000000000000002,
+        1.4000000000000001
+      ],
+      "test_evaluated": false
+    }
+  ],
+  "notes": [
+    "Both policies crossed the 30 cm position guard; failed-prefix RMS is not full-flight performance.",
+    "Offline validation metrics select checkpoints; validation-only closed-loop rollouts assess stability.",
+    "Final test examples were not used for predictions or model selection; metadata/checksums were audited.",
+    "Recovery resampling helped the offline recovery metric but did not establish closed-loop improvement.",
+    "Short observation history/partial observability, expert-state coverage and representation limitations need diagnosis; root cause is not isolated."
+  ]
+}
