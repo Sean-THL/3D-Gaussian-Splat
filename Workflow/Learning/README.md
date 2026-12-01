@@ -15,6 +15,17 @@ TRAINING:   RGB history + Vicon position history + reference horizon → student
 EVALUATION: student actions → SAME analytical motor plant → actual pose/RGB → student
 ```
 
+## Latest DAgger pilot (2026-12-01)
+
+One visual-student aggregation round is now implemented and tested locally.
+Four training-only student/expert mixture rollouts added 2,948 NMPC labels,
+raising train pairs from 17,360 to 20,308. Applied commands and expert target
+commands are logged separately. The retrained visual student still completed
+0/4 student-only validation flights (1.15–3.80 s before the stop guard), so the
+pilot is not a working visual controller. No additional rounds were launched.
+See [DAGGER.md](DAGGER.md) for roles, settings, results, limitations and persistent
+remote training commands. No human corrections or remote jobs were used.
+
 ## Latest diagnostic (2026-11-30)
 
 December 1 follow-up: the code has **no human-in-the-loop corrections**. The
@@ -107,8 +118,7 @@ Results are under `analytical_nmpc_v3_recovery_20261128/training/` and
 training history, preprocessing checks, videos and `pipeline_results.png`.
 Next diagnosis should check the information available in short RGB/position
 histories and add labels at student-visited states (DAgger), rather than assume
-that offline action loss establishes control performance. DAgger is not yet
-implemented. Native Isaac validation is still pending and its pipeline is intact.
+that offline action loss establishes control performance. A limited first-round pilot is now implemented; see DAGGER.md above. Native Isaac validation is still pending and its pipeline is intact.
 
 ## Historical baseline results (2026-11-16)
 
@@ -244,7 +254,7 @@ independent routes, durations, headings/altitudes and appearance conditions with
 reliable scene coverage. Use validation-seed **student-only closed-loop success**
 to assess changes. Keep a fresh test set untouched until model selection ends.
 If behavior cloning still drifts, add expert labels at student-visited states
-through dataset aggregation (DAgger); that collector is not implemented here.
+through dataset aggregation (DAgger); the limited first-round collector is documented in DAGGER.md.
 Only scale collection after recovery and closed-loop checks pass. A falling
 offline action loss alone is insufficient.
 

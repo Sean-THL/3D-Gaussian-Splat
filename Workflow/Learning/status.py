@@ -12,9 +12,11 @@ from Workflow.Learning.integrity import load_version
 def collection_status(version):
     record,_=load_version(version);result={};problems=[]
     for split,seeds in record['splits'].items():
-        counts=dict(planned=len(seeds),passed=0,pending=0,failed=0,incomplete=0,pairs=0)
-        for seed in seeds:
-            folder=Path(version)/'episodes'/split/f'seed_{seed}'
+        targets=[(seed,Path(version)/'episodes'/split/f'seed_{seed}') for seed in seeds]
+        if split=='train':
+            for stage in record.get('dagger_rounds',[]):targets.extend((seed,Path(version)/stage['folder']/f'seed_{seed}') for seed in stage['seeds'])
+        counts=dict(planned=len(targets),unique_seed_conditions=len(set(seed for seed,_ in targets)),passed=0,pending=0,failed=0,incomplete=0,pairs=0)
+        for seed,folder in targets:
             if not folder.exists():counts['pending']+=1;continue
             if (folder/'failure.json').exists():
                 counts['failed']+=1;problems.append(dict(split=split,seed=seed,status='failed'));continue
@@ -26,7 +28,7 @@ def collection_status(version):
             else:counts['failed']+=1;problems.append(dict(split=split,seed=seed,status='not_passed'))
         result[split]=counts
     return dict(splits=result,problems=problems,complete=all(r['passed']==r['planned'] for r in result.values()),
-                note='Counts use recorded completion markers; run review for full integrity audit. Active and interrupted episodes are not distinguished.')
+                note='Counts use recorded completion markers; run review for full integrity audit. Active and interrupted episodes are not distinguished. Data completion is not policy success.')
 
 
 def main():

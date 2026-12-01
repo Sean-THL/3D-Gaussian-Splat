@@ -12,6 +12,7 @@ quadrotor simulation → synchronized RGB/thrust-body-rate demonstrations.
 | [Run the simulators](Workflow/Simulation/START_HERE.md) | Local/custom browser and native Isaac launches |
 | [Local policy training](Workflow/Learning/README.md) | Analytical NMPC expert, RGB/action collection, behavior cloning and student-only evaluation; visual students fail; privileged-state diagnostic completes 4/4 validation flights |
 | [Collect more local data](Workflow/Learning/COLLECT_MORE.md) | Prepared 1,000-flight campaign, tested pilots, resume and progress commands |
+| [Local DAgger pilot](Workflow/Learning/DAGGER.md) | Student-visited states with NMPC labels; first visual pilot remains 0/4 validation completion |
 | [Repository motors with PhysX](Workflow/Simulation/isaac_sim/REPO_MOTOR_PHYSX.md) | New native motor adapter; native runtime validation is pending |
 | [Dataset versions and pilot review](Workflow/Simulation/DATASET_VERSIONS.md) | Frozen campaign settings and a separate folder for the first three episodes |
 | [Collect with native Isaac](Workflow/Simulation/isaac_sim/NATIVE_BACKEND.md#run-native-isaac-collection) | Full rigid-body demonstrations and physics checks |

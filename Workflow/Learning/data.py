@@ -36,6 +36,28 @@ def build_index(version,allow_incomplete=False):
             audit=audit_episode(folder);path=folder/'rgb_actions.jsonl'
             entries.append(dict(seed=seed,folder=str(folder.relative_to(version)),samples=audit['samples'],jsonl_sha256=hashlib.sha256(path.read_bytes()).hexdigest()))
         splits[split]=entries
+    for round_record in record.get('dagger_rounds',[]):
+        from Workflow.Learning.dagger import audit_dagger_episode,settings_for,training_seeds_only
+        training_seeds_only(record,round_record['seeds']);settings=settings_for(version,round_record)
+        for seed in round_record['seeds']:
+            folder=version/round_record['folder']/f'seed_{seed}'
+            if (folder/'failure.json').exists() or not (folder/'summary.json').exists():
+                if not allow_incomplete:raise ValueError(f'Missing/incomplete DAgger episode: {folder}')
+                missing.append(dict(split='train_dagger',seed=seed,reason='not_completed'));continue
+            summary=json.loads((folder/'summary.json').read_text())
+            if summary['status']!='passed' or summary.get('label_integrity')!='passed':raise ValueError('DAgger labels did not pass')
+            if json.loads((folder/'config.json').read_text())!=dict(config,seed=seed):raise ValueError('DAgger configuration mismatch')
+            parameters=json.loads((folder/'episode_parameters.json').read_text())
+            metadata=json.loads((folder/'dataset_metadata.json').read_text())
+            if parameters['seed']!=seed or parameters['physics_backend']!='dev_quad_motor_rk4' or metadata['dagger']!=settings:
+                raise ValueError('DAgger identity/settings mismatch')
+            if not np.isclose(metadata['control_dt_s'],.05,rtol=0,atol=1e-12):raise ValueError('DAgger timing mismatch')
+            audit=audit_dagger_episode(folder);path=folder/'rgb_actions.jsonl'
+            if audit['samples']!=summary['samples'] or audit['executed_counts']!=summary['executed_counts']:raise ValueError('DAgger count mismatch')
+            episode_id=str(folder.relative_to(version))
+            splits['train'].append(dict(seed=seed,episode_id=episode_id,folder=episode_id,samples=audit['samples'],jsonl_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),collection_kind='dagger'))
+    folders=[str((version/entry['folder']).resolve()) for entries in splits.values() for entry in entries]
+    if len(set(folders))!=len(folders):raise ValueError('An episode folder appears more than once in the dataset index')
     result=dict(splits=splits,config_sha256=record['config_sha256'],nominal_mass_kg=config['vehicle']['mass_kg'],collection_complete=not missing,missing_episodes=missing)
     index_name='dataset_index_partial.json' if allow_incomplete else 'dataset_index.json'
     (version/index_name).write_text(json.dumps(result,indent=2)+'\n')
@@ -65,7 +87,7 @@ class EpisodeDataset(Dataset):
                         row['observed_aerodynamic_thrust_n'],vehicle)
                 self.features.append(features)
                 self.actions.append(encode_action(row['action_thrust_n'],row['action_body_rates_rad_s'],vehicle['mass_kg'],vehicle['gravity_m_s2'],vehicle['max_body_rate_rad_s']))
-                self.identities.append((episode['seed'],i))
+                self.identities.append((episode.get('episode_id',episode['seed']),i))
         self.features=np.asarray(self.features,dtype=np.float32);self.actions=np.asarray(self.actions,dtype=np.float32)
         self.histories=np.asarray(self.histories,dtype=np.int64)
 

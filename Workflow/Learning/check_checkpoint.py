@@ -16,8 +16,11 @@ from scipy.spatial.transform import Rotation
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--version',type=Path,required=True);p.add_argument('--checkpoint',type=Path,required=True);p.add_argument('--split',choices=['validation','test'],default='test');args=p.parse_args()
     torch.set_num_threads(2)
-    index=json.loads((args.version/'dataset_index.json').read_text());seeds=[e['seed'] for entries in index['splits'].values() for e in entries]
-    assert len(set(seeds))==len(seeds)
+    index=json.loads((args.version/'dataset_index.json').read_text())
+    split_seeds=[set(e['seed'] for e in entries) for entries in index['splits'].values()]
+    assert all(not a.intersection(b) for i,a in enumerate(split_seeds) for b in split_seeds[i+1:])
+    folders=[e['folder'] for entries in index['splits'].values() for e in entries]
+    assert len(set(folders))==len(folders)
     checkpoint=torch.load(args.checkpoint,map_location='cpu',weights_only=False)
     mode=checkpoint.get('observation_mode','visual')
     ds=EpisodeDataset(args.version,index,args.split,mode)

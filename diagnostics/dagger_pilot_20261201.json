@@ -1,0 +1,124 @@
+{
+  "collection": [
+    {
+      "seed": 410000,
+      "samples": 776,
+      "rollout_status": "completed",
+      "executed_counts": {
+        "student": 402,
+        "expert_mixture": 374,
+        "expert_safety": 0
+      },
+      "max_error_after_5s_m": 0.007527238916161672
+    },
+    {
+      "seed": 410001,
+      "samples": 700,
+      "rollout_status": "completed",
+      "executed_counts": {
+        "student": 362,
+        "expert_mixture": 338,
+        "expert_safety": 0
+      },
+      "max_error_after_5s_m": 0.008567673759498762
+    },
+    {
+      "seed": 410002,
+      "samples": 713,
+      "rollout_status": "completed",
+      "executed_counts": {
+        "student": 350,
+        "expert_mixture": 363,
+        "expert_safety": 0
+      },
+      "max_error_after_5s_m": 0.00815614519670862
+    },
+    {
+      "seed": 410003,
+      "samples": 759,
+      "rollout_status": "completed",
+      "executed_counts": {
+        "student": 366,
+        "expert_mixture": 393,
+        "expert_safety": 0
+      },
+      "max_error_after_5s_m": 0.01061306909264298
+    }
+  ],
+  "total_new_samples": 2948,
+  "executed_counts": {
+    "student": 1480,
+    "expert_mixture": 1468,
+    "expert_safety": 0
+  },
+  "comparisons": [
+    {
+      "run": "bc_recovery_balanced_001",
+      "epochs": 14,
+      "best_epoch": 6,
+      "validation_completed": 0,
+      "validation_total": 4,
+      "survived_seconds": [
+        1.6,
+        1.1,
+        1.7000000000000002,
+        1.4000000000000001
+      ],
+      "physical_action_mae": [
+        0.28237196585371604,
+        0.07237416849728755,
+        0.06363920039111627,
+        0.022451246868912637
+      ]
+    },
+    {
+      "run": "bc_dagger_001",
+      "epochs": 14,
+      "best_epoch": 6,
+      "validation_completed": 0,
+      "validation_total": 4,
+      "survived_seconds": [
+        2.2,
+        1.2000000000000002,
+        1.1500000000000001,
+        3.8000000000000003
+      ],
+      "physical_action_mae": [
+        0.17951002714368164,
+        0.10711251754069236,
+        0.054486788979949144,
+        0.03218332111457509
+      ]
+    }
+  ],
+  "notes": [
+    "First-round expert-probability 0.5 plus safety overrides; not a human-in-the-loop implementation.",
+    "Only four existing training conditions, no new independent environment seeds; final tests unused.",
+    "Mixture flight completion is not student-only success.",
+    "Different action-normalization statistics mean standardized loss values across datasets are not directly comparable.",
+    "No automatic additional rounds or reduced-beta schedule are implemented."
+  ],
+  "dataset": "data/scene_20261025_200034/learning/analytical_nmpc_v5_dagger_20261201",
+  "method": "One DAgger mixture round with NMPC labels; automatic supervisor, no human corrections",
+  "new_samples": 2948,
+  "aggregate_train_samples": 20308,
+  "unique_train_conditions": 24,
+  "new_rollout_folders": 4,
+  "training_seed": 777,
+  "student_inputs": "RGB + position histories + reference, no privileged state",
+  "expert_probability": 0.5,
+  "physics_backend": "dev_quad_motor_rk4",
+  "isaac_physx_used": false,
+  "remote_used": false,
+  "test_predictions_used": false,
+  "checkpoint_sha256": "871ed24502f3381e5ae8461c0bb9119b5a1e454d6e52a602656d571133a6fa7f",
+  "checks": [
+    "18 local unit tests passed",
+    "All 2948 new rows passed expert-label/action-source/position-continuity audits",
+    "20308 causal training histories checked; four added episode boundaries reset",
+    "12 validation offline/runtime predictions agree",
+    "Actual initial states match parent expert conditions",
+    "Training source snapshot matches checkpoint hashes",
+    "Conda launcher dispatch tested with a stub; remote runtime not verified"
+  ]
+}

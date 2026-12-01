@@ -22,10 +22,10 @@ def save_checkpoint(checkpoint,path):
         temporary.unlink(missing_ok=True)
 
 
-def evaluate_test_split(version,index,batch_size,validate,skip_test,observation_mode='visual'):
+def evaluate_test_split(version,index,batch_size,validate,skip_test,observation_mode='visual',image_cache_size=256):
     if skip_test:
         return None,None,None
-    test=EpisodeDataset(version,index,'test',observation_mode)
+    test=EpisodeDataset(version,index,'test',observation_mode,image_cache_size=image_cache_size)
     loader=DataLoader(test,batch_size=batch_size,shuffle=False,num_workers=0)
     return len(test),validate(loader),validate(loader,zero_images=True)
 
@@ -44,15 +44,15 @@ def recovery_weights(mask):
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--version',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--epochs',type=int,default=30);p.add_argument('--batch-size',type=int,default=96);p.add_argument('--seed',type=int,default=777);p.add_argument('--skip-test',action='store_true',help='Development run: do not load or predict test examples');p.add_argument('--balance-recovery',action='store_true',help='Sample recovery/nominal groups equally; select by balanced validation MSE');p.add_argument('--observation-mode',choices=['visual','full_state'],default='visual',help='Full state is a privileged diagnostic, not the deployable visual policy');args=p.parse_args()
-    if args.epochs<1 or args.batch_size<1:raise ValueError('Positive epoch and batch-size counts required')
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--version',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--epochs',type=int,default=30);p.add_argument('--batch-size',type=int,default=96);p.add_argument('--seed',type=int,default=777);p.add_argument('--skip-test',action='store_true',help='Development run: do not load or predict test examples');p.add_argument('--balance-recovery',action='store_true',help='Sample recovery/nominal groups equally; select by balanced validation MSE');p.add_argument('--observation-mode',choices=['visual','full_state'],default='visual',help='Full state is a privileged diagnostic, not the deployable visual policy');p.add_argument('--image-cache-size',type=int,default=256,help='Maximum decoded images per split; 256 keeps large datasets memory-bounded');args=p.parse_args()
+    if args.epochs<1 or args.batch_size<1 or args.image_cache_size<0:raise ValueError('Positive epoch and batch-size counts required')
     args.output.mkdir(parents=True,exist_ok=False)
     random.seed(args.seed);np.random.seed(args.seed);torch.manual_seed(args.seed);torch.set_num_threads(2)
     device=torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     if device.type=='cuda':torch.cuda.manual_seed_all(args.seed)
     index=build_index(args.version)
     spec=observation_spec(args.observation_mode)
-    train=EpisodeDataset(args.version,index,'train',args.observation_mode);validation=EpisodeDataset(args.version,index,'validation',args.observation_mode)
+    train=EpisodeDataset(args.version,index,'train',args.observation_mode,image_cache_size=args.image_cache_size);validation=EpisodeDataset(args.version,index,'validation',args.observation_mode,image_cache_size=args.image_cache_size)
     config=json.loads((args.version/'config.json').read_text());vehicle=config['vehicle']
     feature_mean=train.features.mean(axis=0);feature_std=np.maximum(train.features.std(axis=0),.05)
     action_mean=train.actions.mean(axis=0);action_std=np.maximum(train.actions.std(axis=0),1e-4)
@@ -86,7 +86,7 @@ def main():
     history=[];best=float('inf');best_epoch=0;started=time.perf_counter();stale=0
     initial=validate(val_loader)
     print(json.dumps(dict(device=str(device),train_samples=len(train),validation_samples=len(validation),parameters=sum(p.numel() for p in model.parameters()),initial_validation=initial,constant_action_baseline_mse=baseline_val)),flush=True)
-    metadata=dict(balance_recovery=args.balance_recovery,recovery_rule='body-rate norm > 0.15 rad/s OR position error > 0.025 m',observation_mode=args.observation_mode,observation_spec=spec,feature_mean=feature_mean.tolist(),feature_std=feature_std.tolist(),action_mean=action_mean.tolist(),action_std=action_std.tolist(),vehicle=vehicle,config=config,dataset_index=index,seed=args.seed,
+    metadata=dict(image_cache_size=args.image_cache_size,balance_recovery=args.balance_recovery,recovery_rule='body-rate norm > 0.15 rad/s OR position error > 0.025 m',observation_mode=args.observation_mode,observation_spec=spec,feature_mean=feature_mean.tolist(),feature_std=feature_std.tolist(),action_mean=action_mean.tolist(),action_std=action_std.tolist(),vehicle=vehicle,config=config,dataset_index=index,seed=args.seed,
         source_sha256={str(f.relative_to(ROOT)):hashlib.sha256(f.read_bytes()).hexdigest() for f in (ROOT/'Workflow/Learning').glob('*.py')})
     for epoch in range(1,args.epochs+1):
         model.train();loss_sum=0.;sample_count=0
@@ -109,7 +109,7 @@ def main():
     best_checkpoint=torch.load(args.output/'best.pt',map_location=device,weights_only=False);model.load_state_dict(best_checkpoint['model'])
     val=validate(val_loader)
     # Test split is loaded only after model selection is complete.
-    test_samples,test_result,test_without_rgb=evaluate_test_split(args.version,index,args.batch_size,validate,args.skip_test,args.observation_mode)
+    test_samples,test_result,test_without_rgb=evaluate_test_split(args.version,index,args.batch_size,validate,args.skip_test,args.observation_mode,args.image_cache_size)
     summary=dict(status='training_completed_closed_loop_evaluation_required',device=str(device),epochs=len(history),best_epoch=best_epoch,
         observation_mode=args.observation_mode,diagnostic_only=args.observation_mode=='full_state',balance_recovery=args.balance_recovery,recovery_train_samples=int(train_mask.sum()),checkpoint_selection_metric=selection_key,train_samples=len(train),validation_samples=len(validation),test_samples=test_samples,test_evaluated=not args.skip_test,initial_validation=initial,best_validation=val,
         constant_action_baseline_validation_mse=baseline_val,test=test_result,test_zero_rgb_ablation=test_without_rgb,
