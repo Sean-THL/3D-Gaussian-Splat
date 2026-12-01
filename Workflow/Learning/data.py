@@ -1,5 +1,7 @@
 """Episode-disjoint RGB-history dataset and integrity-checked manifest."""
 import hashlib,json
+from collections import OrderedDict
+from io import BytesIO
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -10,14 +12,18 @@ from Workflow.Learning.observations import HISTORY,IMAGE_WH,vector_features,enco
 from Workflow.Learning.integrity import load_version
 
 
-def build_index(version):
+def build_index(version,allow_incomplete=False):
     version=Path(version);record,config=load_version(version)
-    seen=set();splits={}
+    seen=set();splits={};missing=[]
     for split,seeds in record['splits'].items():
         entries=[]
         for seed in seeds:
             if seed in seen:raise ValueError('Seed leakage between splits')
             seen.add(seed);folder=version/'episodes'/split/f'seed_{seed}'
+            if (folder/'failure.json').exists() or not (folder/'summary.json').exists():
+                if not allow_incomplete:raise ValueError(f'Missing/incomplete episode: {folder}; collect all assigned seeds before training')
+                missing.append(dict(split=split,seed=seed,reason='recorded_failure' if (folder/'failure.json').exists() else 'not_completed'))
+                continue
             summary=json.loads((folder/'summary.json').read_text())
             if summary['status']!='passed':raise ValueError('Episode did not pass collection')
             parameters=json.loads((folder/'episode_parameters.json').read_text())
@@ -30,24 +36,26 @@ def build_index(version):
             audit=audit_episode(folder);path=folder/'rgb_actions.jsonl'
             entries.append(dict(seed=seed,folder=str(folder.relative_to(version)),samples=audit['samples'],jsonl_sha256=hashlib.sha256(path.read_bytes()).hexdigest()))
         splits[split]=entries
-    result=dict(splits=splits,config_sha256=record['config_sha256'],nominal_mass_kg=config['vehicle']['mass_kg'])
-    (version/'dataset_index.json').write_text(json.dumps(result,indent=2)+'\n')
+    result=dict(splits=splits,config_sha256=record['config_sha256'],nominal_mass_kg=config['vehicle']['mass_kg'],collection_complete=not missing,missing_episodes=missing)
+    index_name='dataset_index_partial.json' if allow_incomplete else 'dataset_index.json'
+    (version/index_name).write_text(json.dumps(result,indent=2)+'\n')
     return result
 
 
 class EpisodeDataset(Dataset):
-    def __init__(self,version,index,split,observation_mode='visual'):
+    def __init__(self,version,index,split,observation_mode='visual',image_cache_size=256):
         observation_spec(observation_mode)
-        self.version=Path(version);self.images=[];self.features=[];self.actions=[];self.histories=[]
+        if type(image_cache_size) is not int or image_cache_size<0:raise ValueError('Nonnegative image cache size required')
+        self.version=Path(version);self.image_paths=[];self.image_hashes=[];self.features=[];self.actions=[];self.histories=[]
+        self.image_cache_size=image_cache_size;self.image_cache=OrderedDict()
         config=json.loads((self.version/'config.json').read_text());vehicle=config['vehicle']
         self.identities=[]
         for episode in index['splits'][split]:
             folder=self.version/episode['folder'];path=folder/'rgb_actions.jsonl'
             if hashlib.sha256(path.read_bytes()).hexdigest()!=episode['jsonl_sha256']:raise ValueError('Recorded labels changed')
-            rows=[json.loads(line) for line in path.read_text().splitlines()];start=len(self.images)
+            rows=[json.loads(line) for line in path.read_text().splitlines()];start=len(self.image_paths)
             for i,row in enumerate(rows):
-                with Image.open(folder/row['image']) as image:
-                    self.images.append(np.asarray(image.convert('RGB').resize(IMAGE_WH,Image.Resampling.BILINEAR)).copy())
+                self.image_paths.append(folder/row['image']);self.image_hashes.append(row['image_sha256'])
                 local=[max(0,i-(HISTORY-1-j)) for j in range(HISTORY)]
                 self.histories.append([start+j for j in local])
                 features=vector_features([rows[j]['position_m'] for j in local],row['reference_horizon'])
@@ -58,11 +66,25 @@ class EpisodeDataset(Dataset):
                 self.features.append(features)
                 self.actions.append(encode_action(row['action_thrust_n'],row['action_body_rates_rad_s'],vehicle['mass_kg'],vehicle['gravity_m_s2'],vehicle['max_body_rate_rad_s']))
                 self.identities.append((episode['seed'],i))
-        self.images=np.asarray(self.images,dtype=np.uint8);self.features=np.asarray(self.features,dtype=np.float32);self.actions=np.asarray(self.actions,dtype=np.float32)
+        self.features=np.asarray(self.features,dtype=np.float32);self.actions=np.asarray(self.actions,dtype=np.float32)
         self.histories=np.asarray(self.histories,dtype=np.int64)
 
     def __len__(self):return len(self.actions)
 
+    def _load_image(self,index):
+        if index in self.image_cache:
+            self.image_cache.move_to_end(index);return self.image_cache[index]
+        raw=self.image_paths[index].read_bytes()
+        if hashlib.sha256(raw).hexdigest()!=self.image_hashes[index]:raise ValueError('Recorded image changed')
+        with Image.open(BytesIO(raw)) as image:
+            pixels=np.asarray(image.convert('RGB').resize(IMAGE_WH,Image.Resampling.BILINEAR)).copy()
+        pixels.setflags(write=False)
+        if self.image_cache_size:
+            self.image_cache[index]=pixels
+            if len(self.image_cache)>self.image_cache_size:self.image_cache.popitem(last=False)
+        return pixels
+
     def __getitem__(self,index):
-        images=self.images[self.histories[index]].transpose(0,3,1,2).reshape(HISTORY*3,IMAGE_WH[1],IMAGE_WH[0]).copy()
+        frames=np.stack([self._load_image(int(i)) for i in self.histories[index]])
+        images=frames.transpose(0,3,1,2).reshape(HISTORY*3,IMAGE_WH[1],IMAGE_WH[0]).copy()
         return torch.from_numpy(images),torch.from_numpy(self.features[index]),torch.from_numpy(self.actions[index])

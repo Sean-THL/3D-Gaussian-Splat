@@ -40,4 +40,10 @@ def load_version(folder):
     seeds = [seed for group in splits.values() for seed in group]
     if any(type(seed) is not int or seed < 0 for seed in seeds) or len(set(seeds)) != len(seeds):
         raise ValueError('Seeds must be nonnegative integers, unique within and across splits')
+    if 'campaign_plan_sha256' in record:
+        plan_raw=(folder/'campaign_plan.json').read_bytes()
+        if hashlib.sha256(plan_raw).hexdigest()!=record['campaign_plan_sha256']:raise ValueError('Frozen campaign plan changed')
+        plan=json.loads(plan_raw)
+        expected={name:list(range(bounds['start'],bounds['start']+bounds['count'])) for name,bounds in plan['seed_ranges'].items()}
+        if splits!=expected:raise ValueError('Episode splits differ from the frozen campaign plan')
     return record, config

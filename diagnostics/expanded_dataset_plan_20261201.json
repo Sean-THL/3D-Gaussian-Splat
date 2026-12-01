@@ -1,0 +1,51 @@
+{
+  "dataset": "data/scene_20261025_200034/learning/analytical_nmpc_v4_scale_20261201",
+  "planned_episodes": 1000,
+  "splits": {
+    "train": {
+      "episodes": 800,
+      "first_seed": 810000,
+      "last_seed": 810799
+    },
+    "validation": {
+      "episodes": 100,
+      "first_seed": 820000,
+      "last_seed": 820099
+    },
+    "test": {
+      "episodes": 100,
+      "first_seed": 830000,
+      "last_seed": 830099
+    }
+  },
+  "pilot": {
+    "status": "passed",
+    "seeds": [
+      810000,
+      810001,
+      810002
+    ],
+    "samples": 2157,
+    "review": "pilot_review/dataset_review.json"
+  },
+  "bulk_collection_started": false,
+  "expected_pairs": [
+    640000,
+    790000
+  ],
+  "estimated_storage_gb": [
+    20,
+    30
+  ],
+  "estimated_runtime": "Several hours; measured pilots about 21\u201322 s per episode excluding first renderer startup.",
+  "physics_backend": "dev_quad_motor_rk4",
+  "isaac_physx_used": false,
+  "scope": "Independent seeds from the same verified v3 initial-state recovery profile; not DAgger or extra scene geometry.",
+  "checks": [
+    "14 learning/collection tests passed",
+    "Real pilot resume verified/skipped all 3 existing episodes without initializing CUDA",
+    "Partial index does not create a full trainable index",
+    "Lazy loader matches saved visual/full-state checkpoint predictions on 12 validation examples each",
+    "Full sequential campaign runner tested on a temporary completed-pilot fixture: all split logs, final audit/status, no GPU recollection."
+  ]
+}

@@ -35,15 +35,41 @@ def prepare(version, config_path, splits):
     return record
 
 
+def prepare_from_plan(version,plan_path):
+    raw=Path(plan_path).read_bytes();plan=json.loads(raw)
+    if plan.get('schema_version')!=1:raise ValueError('Unsupported campaign plan schema')
+    if set(plan['seed_ranges'])!={'train','validation','test'}:raise ValueError('Three seed ranges required')
+    splits={}
+    for split,bounds in plan['seed_ranges'].items():
+        start,count=bounds['start'],bounds['count']
+        if type(start) is not int or type(count) is not int or start<0 or count<1:
+            raise ValueError('Seed range start/count must be nonnegative/positive integers')
+        splits[split]=list(range(start,start+count))
+    record=prepare(version,ROOT/plan['config'],splits)
+    path=Path(version)/'campaign_plan.json';path.write_bytes(raw);path.chmod(0o444)
+    record.update(campaign_plan_sha256=hashlib.sha256(raw).hexdigest(),planned_episodes=sum(map(len,splits.values())))
+    (Path(version)/'version.json').write_text(json.dumps(record,indent=2)+'\n')
+    return record
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--version', type=Path, required=True)
-    parser.add_argument('--config', type=Path, default=Path(__file__).with_name('analytical_nmpc_local.json'))
+    parser.add_argument('--config', type=Path)
+    parser.add_argument('--plan',type=Path,help='Campaign plan with frozen config and explicit split seed ranges')
     for split in ('train', 'validation', 'test'):
-        parser.add_argument('--' + split + '-seeds', type=int, nargs='+', required=True)
+        parser.add_argument('--' + split + '-seeds', type=int, nargs='+')
     args = parser.parse_args()
     splits = {split: getattr(args, split + '_seeds') for split in ('train', 'validation', 'test')}
-    print(json.dumps(prepare(args.version, args.config, splits), indent=2))
+    if args.plan:
+        if args.config or any(splits.values()):parser.error('--plan cannot be combined with --config or seed lists')
+        record=prepare_from_plan(args.version,args.plan)
+    else:
+        if not all(splits.values()):parser.error('Provide --plan or all three split seed lists')
+        record=prepare(args.version,args.config or Path(__file__).with_name('analytical_nmpc_local.json'),splits)
+    if args.plan:
+        print(json.dumps(dict(version=str(args.version),planned_episodes=record['planned_episodes'],splits={k:dict(count=len(v),first_seed=v[0],last_seed=v[-1]) for k,v in record['splits'].items()},config_sha256=record['config_sha256']),indent=2))
+    else:print(json.dumps(record,indent=2))
 
 
 if __name__ == '__main__':

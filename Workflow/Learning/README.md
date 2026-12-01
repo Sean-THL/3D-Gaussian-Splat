@@ -3,6 +3,10 @@
 The Isaac pipelines remain in `Workflow/Simulation/isaac_sim/`. This folder adds
 an independent local path; it does not replace Isaac or use the remote laptop.
 
+For the prepared 1,000-flight campaign, pilot review, resumable collection and
+progress commands, see [COLLECT_MORE.md](COLLECT_MORE.md). The December 1 pilots
+passed; the remaining campaign is prepared for you to launch.
+
 ```text
 COLLECTION: NMPC → thrust/body rates → supplied full motor/RK4 plant (0.87 kg nominal)
                                       ↓ actual pose

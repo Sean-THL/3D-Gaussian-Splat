@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "Expanded independent analytical NMPC recovery flights",
+  "config": "Workflow/Learning/configs/analytical_nmpc_recovery.json",
+  "seed_ranges": {
+    "train": {"start": 810000, "count": 800},
+    "validation": {"start": 820000, "count": 100},
+    "test": {"start": 830000, "count": 100}
+  },
+  "pilot_training_episodes": 3,
+  "scope": "Same verified initial-state recovery profile, independently sampled seeds. No DAgger, mid-flight impulses, obstacle geometry edits or Isaac PhysX.",
+  "estimate": "About 640000–790000 image/action pairs, roughly 20–30 GB and several hours on the local laptop; estimates, not completion guarantees."
+}

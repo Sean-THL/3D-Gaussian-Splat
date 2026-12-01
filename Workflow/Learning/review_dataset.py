@@ -20,8 +20,11 @@ from Workflow.Learning.data import build_index
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--version',type=Path,required=True)
-    args=p.parse_args();index=build_index(args.version)
-    output=args.version/'review';output.mkdir(exist_ok=True)
+    p.add_argument('--partial',action='store_true',help='Review completed pilots; do not mark an incomplete campaign as audited')
+    p.add_argument('--output',type=Path)
+    args=p.parse_args();index=build_index(args.version,allow_incomplete=args.partial)
+    if not index['splits']['train']:raise ValueError('No passed training episodes available to review')
+    output=args.output or args.version/'review';output.mkdir(parents=True,exist_ok=True)
     plt.rcParams.update({'figure.facecolor':'white','axes.facecolor':'white',
         'axes.spines.top':False,'axes.spines.right':False})
     fig,axes=plt.subplots(2,2,figsize=(13,9),constrained_layout=True)
@@ -58,7 +61,7 @@ def main():
     for ext in ('png','pdf'):fig.savefig(output/f'dataset_overview.{ext}',dpi=160,facecolor='white')
     plt.close(fig)
     counts={split:dict(episodes=len(entries),samples=sum(e['samples'] for e in entries)) for split,entries in index['splits'].items()}
-    summary=dict(status='audited',splits=counts,training_episodes=episodes,
+    summary=dict(status='audited' if index['collection_complete'] else 'partial_review',collection_complete=index['collection_complete'],missing_episodes=len(index['missing_episodes']),splits=counts,training_episodes=episodes,
                  note='Training views only. Structural audit does not establish policy success, scene fidelity or sim2real validity.')
     (output/'dataset_review.json').write_text(json.dumps(summary,indent=2)+'\n')
     print(json.dumps(counts),flush=True)
