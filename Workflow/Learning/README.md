@@ -11,7 +11,67 @@ TRAINING:   RGB history + Vicon position history + reference horizon → student
 EVALUATION: student actions → SAME analytical motor plant → actual pose/RGB → student
 ```
 
-## Latest result (2026-11-28)
+## Latest diagnostic (2026-11-30)
+
+The full-state + RGB student with recovery-balanced training completed **4/4
+validation flights** on the existing analytical plant. Visual-only variants remain
+at 0/4. Ordinary full-state training extended flights to 6–16 s but still completed
+0/4. This demonstrates that completing these local flights does not require
+switching the engine to Isaac PhysX. It does not isolate a single missing input
+or establish a deployable visual policy.
+
+| Inputs | Ordinary sampling | Recovery-balanced sampling |
+| --- | --- | --- |
+| RGB + position history + reference | 0/4 completed | 0/4 completed |
+| Same + true physical state (diagnostic) | 0/4 completed | 4/4 completed |
+
+The diagnostic appends velocity (3), body-to-world rotation (9), body rates (3),
+rotor speeds normalized by nominal hover speed (4), and achieved thrust normalized
+by nominal weight (1). It keeps the 57 original features and adds 20: total 77.
+It uses the same CNN and hidden widths, adding 1,280 input weights (305,076 versus
+303,796 parameters). No sampled dynamics parameters, expert actions, solver plan
+or future achieved states are policy inputs. Rotor/thrust signals are privileged;
+this is not a hardware sensor specification.
+
+The ordinary diagnostic trained 32 epochs (best 24); balanced trained 60 (best 55).
+Both use seed 777, the same 17,360/2,875 train/validation pairs, 60-epoch cap,
+20 Hz control, 200 Hz motor/RK4 physics and the corresponding visual baseline's
+sampling/loss/checkpoint-selection protocol. Early stopping resulted in different
+actual epoch counts. Comparison checks verify identical initial p/v/quaternion/
+reference, normalization, dataset configuration and physics; no expert fallback.
+There is one training initialization and four reused development validation seeds.
+This is a diagnostic comparison, not a final generalization benchmark.
+
+Completed diagnostic flights had RMS errors of 2.11, 9.43, 1.62 and 2.34 cm;
+pooled RMS is 5.09 cm, including initial recovery. Completion means remaining
+within the shared 30 cm tracking and 1.5 m/s speed guards, not high-precision
+tracking in every case. Failed-prefix RMS is not ranked against these full flights.
+Final test examples have not been used for predictions or model selection.
+
+New files: `review/full_state_comparison_20261130/` contains white-background
+completion/error plots and `diagnosis.json`. Each new checkpoint and its flight
+videos are in `training/bc_full_state*_001/` and `evaluation/*_validation/`.
+Full-state offline/runtime preprocessing equivalence passed on 12 stored-frame
+examples for each checkpoint. The existing visual schema and Isaac pipeline
+remain available; visual mode is still the default.
+
+Run a new diagnostic (use new output folders):
+
+```bash
+bash Workflow/Learning/run.sh train --version VERSION --output NEW_TRAINING \
+  --epochs 60 --seed 777 --skip-test --observation-mode full_state --balance-recovery
+bash Workflow/Learning/run.sh evaluate --version VERSION --checkpoint NEW_TRAINING/best.pt \
+  --split validation --output NEW_EVALUATION
+```
+
+The evaluator reads the checkpoint schema. A full-state checkpoint explicitly
+requires physical state; it cannot silently run as a visual-only checkpoint.
+Next: determine which gains survive using signals available from real sensors
+or estimators (rather than actual rotor/thrust states), then broaden recovery
+coverage and use untouched tests once model selection is complete. Isaac native
+runtime validation remains pending; no Isaac or real flight was used here.
+
+## Previous visual-only result (2026-11-28)
 
 The recovery dataset was trained locally on CUDA with 17,360 training and 2,875
 validation pairs. The four final test episodes were excluded from predictions

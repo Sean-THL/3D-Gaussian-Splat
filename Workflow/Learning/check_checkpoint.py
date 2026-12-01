@@ -9,6 +9,8 @@ ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 from Workflow.Learning.data import EpisodeDataset
 from Workflow.Learning.evaluate import StudentActor
 from Workflow.Learning.observations import HISTORY
+from Workflow.Simulation.figs.dynamics import State
+from scipy.spatial.transform import Rotation
 
 
 def main():
@@ -17,7 +19,8 @@ def main():
     index=json.loads((args.version/'dataset_index.json').read_text());seeds=[e['seed'] for entries in index['splits'].values() for e in entries]
     assert len(set(seeds))==len(seeds)
     checkpoint=torch.load(args.checkpoint,map_location='cpu',weights_only=False)
-    ds=EpisodeDataset(args.version,index,args.split)
+    mode=checkpoint.get('observation_mode','visual')
+    ds=EpisodeDataset(args.version,index,args.split,mode)
     for i,h in enumerate(ds.histories):
         assert all(j<=i and ds.identities[j][0]==ds.identities[i][0] for j in h)
     offset=0;checked=0
@@ -26,7 +29,10 @@ def main():
         rows=[json.loads(line) for line in (folder/'rgb_actions.jsonl').read_text().splitlines()]
         for local,row in enumerate(rows[:3]):
             with Image.open(folder/row['image']) as image:rgb=np.asarray(image.convert('RGB')).copy()
-            thrust,rates,raw=actor.command(rgb,row['position_m'],row['reference_horizon'])
+            privileged={}
+            if mode=='full_state':
+                privileged['state']=State(np.array(row['position_m']),np.array(row['velocity_m_s']),Rotation.from_quat(row['quaternion_xyzw']),np.array(row['observed_body_rates_rad_s']),row['observed_aerodynamic_thrust_n'],np.array(row['observed_motor_speeds_rad_s']))
+            thrust,rates,raw=actor.command(rgb,row['position_m'],row['reference_horizon'],**privileged)
             images,features,action=ds[offset+local]
             with torch.no_grad():
                 expected=(actor.model(images[None].float()/127.5-1,(features[None]-actor.fm)/actor.fs)[0]*actor.astd+actor.am).numpy()

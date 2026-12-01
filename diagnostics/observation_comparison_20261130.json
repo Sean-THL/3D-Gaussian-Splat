@@ -1,0 +1,93 @@
+{
+  "validation_seeds": [
+    510000,
+    510001,
+    510002,
+    510003
+  ],
+  "test_evaluated": false,
+  "physics_engine_changed": false,
+  "matched_checks": "same initial p/v/quaternion/reference, action normalization, dataset config, analytical plant, no expert fallback",
+  "runs": [
+    {
+      "name": "bc_recovery_001",
+      "parameters": 303796,
+      "observation_mode": "visual",
+      "epochs": 20,
+      "best_epoch": 12,
+      "completed": 0,
+      "total": 4,
+      "survived_seconds": [
+        1.25,
+        1.75,
+        1.5,
+        2.15
+      ],
+      "validation_mse": 0.6806706786155701
+    },
+    {
+      "name": "bc_full_state_001",
+      "parameters": 305076,
+      "observation_mode": "full_state",
+      "epochs": 32,
+      "best_epoch": 24,
+      "completed": 0,
+      "total": 4,
+      "survived_seconds": [
+        8.15,
+        16.150000000000002,
+        6.050000000000001,
+        9.15
+      ],
+      "validation_mse": 0.3752100169658661
+    },
+    {
+      "name": "bc_recovery_balanced_001",
+      "parameters": 303796,
+      "observation_mode": "visual",
+      "epochs": 14,
+      "best_epoch": 6,
+      "completed": 0,
+      "total": 4,
+      "survived_seconds": [
+        1.6,
+        1.1,
+        1.7000000000000002,
+        1.4000000000000001
+      ],
+      "validation_mse": 1.2845323085784912
+    },
+    {
+      "name": "bc_full_state_balanced_001",
+      "parameters": 305076,
+      "observation_mode": "full_state",
+      "epochs": 60,
+      "best_epoch": 55,
+      "completed": 4,
+      "total": 4,
+      "survived_seconds": [
+        34.35,
+        36.75,
+        34.95,
+        37.7
+      ],
+      "validation_mse": 0.4564063251018524
+    }
+  ],
+  "limitations": [
+    "Four previously used development validation seeds, not a final test benchmark.",
+    "Full-state student retains RGB and appends physical state; it has 1,280 extra input weights.",
+    "One training initialization per protocol; no statistical causal or sim2real claim.",
+    "Failure-prefix RMS is not compared with completed-flight RMS.",
+    "Full state includes simulator-only rotor/thrust signals, not a deployable sensor configuration."
+  ],
+  "completed_full_state_pooled_rms_m": 0.05087712429013748,
+  "completed_full_state_individual_rms_m": [
+    0.021082028400515714,
+    0.09433528420555719,
+    0.0161810691966694,
+    0.023394250066723864
+  ],
+  "completed_full_state_max_error_m": 0.1887943574096187,
+  "interpretation": "Adding true physical state helps, but only the recovery-balanced full-state model completed all four development validation flights. Same analytical physics throughout: absence of PhysX is not necessary to explain the visual failure. More realistic sensor/estimator inputs and broader validation are still needed."
+}

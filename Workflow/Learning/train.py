@@ -9,7 +9,7 @@ from torch.utils.data import DataLoader,WeightedRandomSampler
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 from Workflow.Learning.data import EpisodeDataset,build_index
 from Workflow.Learning.policy import VisualPolicy
-from Workflow.Learning.observations import SPEC,HISTORY
+from Workflow.Learning.observations import HISTORY,observation_spec
 
 
 def save_checkpoint(checkpoint,path):
@@ -22,10 +22,10 @@ def save_checkpoint(checkpoint,path):
         temporary.unlink(missing_ok=True)
 
 
-def evaluate_test_split(version,index,batch_size,validate,skip_test):
+def evaluate_test_split(version,index,batch_size,validate,skip_test,observation_mode='visual'):
     if skip_test:
         return None,None,None
-    test=EpisodeDataset(version,index,'test')
+    test=EpisodeDataset(version,index,'test',observation_mode)
     loader=DataLoader(test,batch_size=batch_size,shuffle=False,num_workers=0)
     return len(test),validate(loader),validate(loader,zero_images=True)
 
@@ -44,14 +44,15 @@ def recovery_weights(mask):
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--version',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--epochs',type=int,default=30);p.add_argument('--batch-size',type=int,default=96);p.add_argument('--seed',type=int,default=777);p.add_argument('--skip-test',action='store_true',help='Development run: do not load or predict test examples');p.add_argument('--balance-recovery',action='store_true',help='Sample recovery/nominal groups equally; select by balanced validation MSE');args=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--version',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--epochs',type=int,default=30);p.add_argument('--batch-size',type=int,default=96);p.add_argument('--seed',type=int,default=777);p.add_argument('--skip-test',action='store_true',help='Development run: do not load or predict test examples');p.add_argument('--balance-recovery',action='store_true',help='Sample recovery/nominal groups equally; select by balanced validation MSE');p.add_argument('--observation-mode',choices=['visual','full_state'],default='visual',help='Full state is a privileged diagnostic, not the deployable visual policy');args=p.parse_args()
     if args.epochs<1 or args.batch_size<1:raise ValueError('Positive epoch and batch-size counts required')
     args.output.mkdir(parents=True,exist_ok=False)
     random.seed(args.seed);np.random.seed(args.seed);torch.manual_seed(args.seed);torch.set_num_threads(2)
     device=torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     if device.type=='cuda':torch.cuda.manual_seed_all(args.seed)
     index=build_index(args.version)
-    train=EpisodeDataset(args.version,index,'train');validation=EpisodeDataset(args.version,index,'validation')
+    spec=observation_spec(args.observation_mode)
+    train=EpisodeDataset(args.version,index,'train',args.observation_mode);validation=EpisodeDataset(args.version,index,'validation',args.observation_mode)
     config=json.loads((args.version/'config.json').read_text());vehicle=config['vehicle']
     feature_mean=train.features.mean(axis=0);feature_std=np.maximum(train.features.std(axis=0),.05)
     action_mean=train.actions.mean(axis=0);action_std=np.maximum(train.actions.std(axis=0),1e-4)
@@ -62,7 +63,7 @@ def main():
     sampler=WeightedRandomSampler(torch.tensor(recovery_weights(train_mask)),len(train),replacement=True,generator=generator) if args.balance_recovery else None
     train_loader=DataLoader(train,batch_size=args.batch_size,shuffle=sampler is None,sampler=sampler,generator=generator,num_workers=0)
     val_loader=DataLoader(validation,batch_size=args.batch_size,shuffle=False,num_workers=0)
-    model=VisualPolicy().to(device);optimizer=torch.optim.AdamW(model.parameters(),lr=3e-4,weight_decay=1e-4)
+    model=VisualPolicy(spec['feature_size']).to(device);optimizer=torch.optim.AdamW(model.parameters(),lr=3e-4,weight_decay=1e-4)
     scheduler=torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer,mode='min',factor=.5,patience=3)
     def validate(loader,zero_images=False):
         model.eval();squared=[];physical=[];target=[]
@@ -85,7 +86,7 @@ def main():
     history=[];best=float('inf');best_epoch=0;started=time.perf_counter();stale=0
     initial=validate(val_loader)
     print(json.dumps(dict(device=str(device),train_samples=len(train),validation_samples=len(validation),parameters=sum(p.numel() for p in model.parameters()),initial_validation=initial,constant_action_baseline_mse=baseline_val)),flush=True)
-    metadata=dict(balance_recovery=args.balance_recovery,recovery_rule='body-rate norm > 0.15 rad/s OR position error > 0.025 m',observation_spec=SPEC,feature_mean=feature_mean.tolist(),feature_std=feature_std.tolist(),action_mean=action_mean.tolist(),action_std=action_std.tolist(),vehicle=vehicle,config=config,dataset_index=index,seed=args.seed,
+    metadata=dict(balance_recovery=args.balance_recovery,recovery_rule='body-rate norm > 0.15 rad/s OR position error > 0.025 m',observation_mode=args.observation_mode,observation_spec=spec,feature_mean=feature_mean.tolist(),feature_std=feature_std.tolist(),action_mean=action_mean.tolist(),action_std=action_std.tolist(),vehicle=vehicle,config=config,dataset_index=index,seed=args.seed,
         source_sha256={str(f.relative_to(ROOT)):hashlib.sha256(f.read_bytes()).hexdigest() for f in (ROOT/'Workflow/Learning').glob('*.py')})
     for epoch in range(1,args.epochs+1):
         model.train();loss_sum=0.;sample_count=0
@@ -108,13 +109,13 @@ def main():
     best_checkpoint=torch.load(args.output/'best.pt',map_location=device,weights_only=False);model.load_state_dict(best_checkpoint['model'])
     val=validate(val_loader)
     # Test split is loaded only after model selection is complete.
-    test_samples,test_result,test_without_rgb=evaluate_test_split(args.version,index,args.batch_size,validate,args.skip_test)
+    test_samples,test_result,test_without_rgb=evaluate_test_split(args.version,index,args.batch_size,validate,args.skip_test,args.observation_mode)
     summary=dict(status='training_completed_closed_loop_evaluation_required',device=str(device),epochs=len(history),best_epoch=best_epoch,
-        balance_recovery=args.balance_recovery,recovery_train_samples=int(train_mask.sum()),checkpoint_selection_metric=selection_key,train_samples=len(train),validation_samples=len(validation),test_samples=test_samples,test_evaluated=not args.skip_test,initial_validation=initial,best_validation=val,
+        observation_mode=args.observation_mode,diagnostic_only=args.observation_mode=='full_state',balance_recovery=args.balance_recovery,recovery_train_samples=int(train_mask.sum()),checkpoint_selection_metric=selection_key,train_samples=len(train),validation_samples=len(validation),test_samples=test_samples,test_evaluated=not args.skip_test,initial_validation=initial,best_validation=val,
         constant_action_baseline_validation_mse=baseline_val,test=test_result,test_zero_rgb_ablation=test_without_rgb,
         physical_mae_units=['thrust N','body X rate rad/s','body Y rate rad/s','body Z rate rad/s'],
         wall_seconds=time.perf_counter()-started,checkpoint_sha256=hashlib.sha256((args.output/'best.pt').read_bytes()).hexdigest(),
-        limitations=['Small development dataset; frame counts do not establish independent scene diversity.','Offline loss is not closed-loop tracking performance.','Student inputs exclude true velocity/attitude/body rates/motor state; image and position histories must provide temporal information.'])
+        limitations=['Small development dataset; frame counts do not establish independent scene diversity.','Offline loss is not closed-loop tracking performance.','Privileged full-state diagnostic; not a deployable visual policy.' if args.observation_mode=='full_state' else 'Student inputs exclude true velocity/attitude/body rates/motor state; image and position histories must provide temporal information.'])
     (args.output/'training_summary.json').write_text(json.dumps(summary,indent=2)+'\n')
     print(json.dumps(summary,indent=2),flush=True)
 

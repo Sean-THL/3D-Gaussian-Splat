@@ -11,6 +11,38 @@ from Workflow.Learning.prepare import prepare
 
 
 class ObservationTests(unittest.TestCase):
+    def test_diagnostic_actor_cannot_silently_run_without_physical_state(self):
+        import torch
+        from Workflow.Learning.evaluate import StudentActor
+        from Workflow.Learning.policy import VisualPolicy
+        from Workflow.Learning.observations import SPEC,FULL_STATE_SPEC,FULL_STATE_FEATURE_SIZE
+        with self.assertRaisesRegex(ValueError,'schema'):
+            StudentActor(dict(observation_mode='full_state',observation_spec=SPEC),torch.device('cpu'))
+        n=FULL_STATE_FEATURE_SIZE
+        checkpoint=dict(observation_mode='full_state',observation_spec=FULL_STATE_SPEC,
+            model=VisualPolicy(n).state_dict(),feature_mean=[0.]*n,feature_std=[1.]*n,
+            action_mean=[0.]*4,action_std=[1.]*4,vehicle={})
+        actor=StudentActor(checkpoint,torch.device('cpu'))
+        with self.assertRaisesRegex(ValueError,'requires the actual state'):
+            actor.command(np.zeros((180,320,3),dtype=np.uint8),[0,0,1],np.zeros((21,11)))
+
+    def test_privileged_features_have_separate_schema_and_physical_units(self):
+        from Workflow.Learning.observations import full_state_features,observation_spec,FULL_STATE_FEATURE_SIZE
+        v=dict(mass_kg=.87,gravity_m_s2=9.81,motor_thrust_coefficient=1.91e-6)
+        hover=np.sqrt(.87*9.81/(4*1.91e-6));base=np.zeros(FEATURE_SIZE)
+        values=full_state_features(base,[1,2,3],[0,0,0,1],[.1,.2,.3],np.full(4,hover),.87*9.81,v)
+        self.assertEqual(len(values),FULL_STATE_FEATURE_SIZE)
+        np.testing.assert_array_equal(values[:FEATURE_SIZE],base)
+        np.testing.assert_allclose(values[FEATURE_SIZE:FEATURE_SIZE+3],[1,2,3])
+        np.testing.assert_array_equal(values[FEATURE_SIZE+3:FEATURE_SIZE+12],np.eye(3).ravel())
+        np.testing.assert_allclose(values[-5:],1)
+        neg=full_state_features(base,[1,2,3],[0,0,0,-1],[.1,.2,.3],np.full(4,hover),.87*9.81,v)
+        np.testing.assert_array_equal(values,neg)
+        self.assertNotEqual(observation_spec('visual'),observation_spec('full_state'))
+        self.assertEqual(observation_spec('visual')['feature_size'],57)
+        for q in ([0,0,0,0],[np.nan,0,0,1]):
+            with self.assertRaises(ValueError):full_state_features(base,[1,2,3],q,[0,0,0],np.full(4,hover),8.,v)
+
     def test_recovery_sampling_assigns_equal_probability_to_groups(self):
         from Workflow.Learning.train import recovery_weights,recovery_mask
         from types import SimpleNamespace

@@ -6,7 +6,7 @@ from PIL import Image
 import torch
 from torch.utils.data import Dataset
 from Workflow.Simulation.audit_dataset import audit_episode
-from Workflow.Learning.observations import HISTORY,IMAGE_WH,vector_features,encode_action
+from Workflow.Learning.observations import HISTORY,IMAGE_WH,vector_features,encode_action,full_state_features,observation_spec
 from Workflow.Learning.integrity import load_version
 
 
@@ -36,7 +36,8 @@ def build_index(version):
 
 
 class EpisodeDataset(Dataset):
-    def __init__(self,version,index,split):
+    def __init__(self,version,index,split,observation_mode='visual'):
+        observation_spec(observation_mode)
         self.version=Path(version);self.images=[];self.features=[];self.actions=[];self.histories=[]
         config=json.loads((self.version/'config.json').read_text());vehicle=config['vehicle']
         self.identities=[]
@@ -49,7 +50,12 @@ class EpisodeDataset(Dataset):
                     self.images.append(np.asarray(image.convert('RGB').resize(IMAGE_WH,Image.Resampling.BILINEAR)).copy())
                 local=[max(0,i-(HISTORY-1-j)) for j in range(HISTORY)]
                 self.histories.append([start+j for j in local])
-                self.features.append(vector_features([rows[j]['position_m'] for j in local],row['reference_horizon']))
+                features=vector_features([rows[j]['position_m'] for j in local],row['reference_horizon'])
+                if observation_mode=='full_state':
+                    features=full_state_features(features,row['velocity_m_s'],row['quaternion_xyzw'],
+                        row['observed_body_rates_rad_s'],row['observed_motor_speeds_rad_s'],
+                        row['observed_aerodynamic_thrust_n'],vehicle)
+                self.features.append(features)
                 self.actions.append(encode_action(row['action_thrust_n'],row['action_body_rates_rad_s'],vehicle['mass_kg'],vehicle['gravity_m_s2'],vehicle['max_body_rate_rad_s']))
                 self.identities.append((episode['seed'],i))
         self.images=np.asarray(self.images,dtype=np.uint8);self.features=np.asarray(self.features,dtype=np.float32);self.actions=np.asarray(self.actions,dtype=np.float32)
