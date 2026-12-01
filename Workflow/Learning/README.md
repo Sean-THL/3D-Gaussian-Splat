@@ -17,6 +17,13 @@ EVALUATION: student actions → SAME analytical motor plant → actual pose/RGB 
 
 ## Latest diagnostic (2026-11-30)
 
+December 1 follow-up: the code has **no human-in-the-loop corrections**. The
+saved-run loss/state audit shows a train/validation generalization gap, and only
+3/4 completed full-state-balanced flights meet an additional 5 cm post-5-second
+precision check. The original 4/4 completion used the 30 cm stop guard and is not
+changed retrospectively. See [the audit](../../diagnostics/training_state_review_20261201.md)
+and `audit_training_results.py` for the actual loss/error plots and definitions.
+
 The full-state + RGB student with recovery-balanced training completed **4/4
 validation flights** on the existing analytical plant. Visual-only variants remain
 at 0/4. Ordinary full-state training extended flights to 6–16 s but still completed

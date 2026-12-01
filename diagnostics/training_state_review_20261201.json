@@ -1,0 +1,138 @@
+{
+  "dataset": "data/scene_20261025_200034/learning/analytical_nmpc_v3_recovery_20261128",
+  "human_in_loop_implemented": false,
+  "labels": "NMPC expert only; failed student commands were not training labels",
+  "original_student_completion": "4/4 for full-state balanced under 30 cm position / 1.5 m/s speed guards",
+  "additional_precision_check": "3/4 meet recorded position error <=5 cm after5s; post-hoc diagnostic, not original stopping rule",
+  "loss_metrics": [
+    {
+      "run": "bc_recovery_001",
+      "criterion": "standardized_mse",
+      "epochs": 20,
+      "best_epoch": 12,
+      "first_train_loss": 0.9680717126565046,
+      "last_train_loss": 0.24569544024971499,
+      "first_validation_loss": 1.149832844734192,
+      "best_validation_loss": 0.6806706786155701,
+      "last_validation_loss": 0.6852580904960632,
+      "train_loss_at_best": 0.445145704142303
+    },
+    {
+      "run": "bc_recovery_balanced_001",
+      "criterion": "balanced_mse",
+      "epochs": 14,
+      "best_epoch": 6,
+      "first_train_loss": 21.767956463862124,
+      "last_train_loss": 0.44871557404368706,
+      "first_validation_loss": 16.00885871052742,
+      "best_validation_loss": 11.006615787744522,
+      "last_validation_loss": 13.361338704824448,
+      "train_loss_at_best": 4.038553742000035
+    },
+    {
+      "run": "bc_full_state_001",
+      "criterion": "standardized_mse",
+      "epochs": 32,
+      "best_epoch": 24,
+      "first_train_loss": 0.9531393574061482,
+      "last_train_loss": 0.06124000359232181,
+      "first_validation_loss": 0.9749840497970581,
+      "best_validation_loss": 0.3752100169658661,
+      "last_validation_loss": 0.845151424407959,
+      "train_loss_at_best": 0.11504094727157105
+    },
+    {
+      "run": "bc_full_state_balanced_001",
+      "criterion": "balanced_mse",
+      "epochs": 60,
+      "best_epoch": 55,
+      "first_train_loss": 20.734700985218524,
+      "last_train_loss": 0.0016758806558222884,
+      "first_validation_loss": 15.063780605793,
+      "best_validation_loss": 5.108942896127701,
+      "last_validation_loss": 5.112900108098984,
+      "train_loss_at_best": 0.002163078019090752
+    }
+  ],
+  "full_state_balanced": [
+    {
+      "run": "bc_full_state_balanced_001",
+      "seed": 510000,
+      "status": "completed",
+      "duration_s": 34.35,
+      "rms_scope": "full_flight",
+      "position_rms_m": 0.021082028400515714,
+      "velocity_error_rms_m_s": 0.024218685852392556,
+      "yaw_error_rms_deg": 0.7249217691843678,
+      "initial_position_error_m": 0.14322947064766706,
+      "terminal_error_m": 0.012171053252645376,
+      "bias_xyz_after_5s_m": [
+        -0.003921662743044668,
+        -0.004113249605388449,
+        -0.011369636372413993
+      ],
+      "max_position_error_after_5s_m": 0.01824777909431952,
+      "precision_5cm_after_5s": true
+    },
+    {
+      "run": "bc_full_state_balanced_001",
+      "seed": 510001,
+      "status": "completed",
+      "duration_s": 36.75,
+      "rms_scope": "full_flight",
+      "position_rms_m": 0.09433528420555719,
+      "velocity_error_rms_m_s": 0.061626510423272746,
+      "yaw_error_rms_deg": 3.4900293257518875,
+      "initial_position_error_m": 0.09721878021186334,
+      "terminal_error_m": 0.01917742101168493,
+      "bias_xyz_after_5s_m": [
+        0.05373676514444104,
+        -0.031883071105355494,
+        0.05567477125518517
+      ],
+      "max_position_error_after_5s_m": 0.1887943574096187,
+      "precision_5cm_after_5s": false
+    },
+    {
+      "run": "bc_full_state_balanced_001",
+      "seed": 510002,
+      "status": "completed",
+      "duration_s": 34.95,
+      "rms_scope": "full_flight",
+      "position_rms_m": 0.0161810691966694,
+      "velocity_error_rms_m_s": 0.021700466441052835,
+      "yaw_error_rms_deg": 0.6834177532224086,
+      "initial_position_error_m": 0.10279285533340807,
+      "terminal_error_m": 0.008880259779116604,
+      "bias_xyz_after_5s_m": [
+        -0.0033461316345442344,
+        -0.004542202969288908,
+        -0.01086282528320216
+      ],
+      "max_position_error_after_5s_m": 0.021604580540137735,
+      "precision_5cm_after_5s": true
+    },
+    {
+      "run": "bc_full_state_balanced_001",
+      "seed": 510003,
+      "status": "completed",
+      "duration_s": 37.7,
+      "rms_scope": "full_flight",
+      "position_rms_m": 0.02339425006672386,
+      "velocity_error_rms_m_s": 0.020330543104430717,
+      "yaw_error_rms_deg": 1.6427946175651875,
+      "initial_position_error_m": 0.10360559930995603,
+      "terminal_error_m": 0.020815985168883836,
+      "bias_xyz_after_5s_m": [
+        -0.007643881220058253,
+        0.0021021131823784995,
+        -0.019716714210628462
+      ],
+      "max_position_error_after_5s_m": 0.026608094067439192,
+      "precision_5cm_after_5s": true
+    }
+  ],
+  "plots": "data/scene_20261025_200034/learning/analytical_nmpc_v3_recovery_20261128/review/training_state_audit_20261201",
+  "test_predictions_used": false,
+  "new_training_or_rollouts": false
+}
